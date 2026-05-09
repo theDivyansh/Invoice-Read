@@ -1,0 +1,54 @@
+version: "3.8"
+
+services:
+  # FastAPI Application
+  invoice_ocr_app:
+    build: .
+    container_name: invoice_ocr_app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://invoice_user:invoice_password@postgres:5432/invoice_ocr
+      - OCR_ENGINE=easyocr
+      - OCR_LANGUAGES=["en"]
+      - DEBUG=False
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+    networks:
+      - invoice_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: invoice_postgres
+    environment:
+      - POSTGRES_USER=invoice_user
+      - POSTGRES_PASSWORD=invoice_password
+      - POSTGRES_DB=invoice_ocr
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - invoice_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoice_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
+networks:
+  invoice_network:
+    driver: bridge
